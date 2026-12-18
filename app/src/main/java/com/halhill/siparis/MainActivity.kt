@@ -53,6 +53,8 @@ class MainActivity:ComponentActivity() {
   try{printerChoices=ReceiptPrinter.paired(context).map{(it.name?:"Yazıcı") to it.address};printMessage=if(printerChoices.isEmpty())"Önce Android Bluetooth ayarlarından yazıcıyı eşleştir." else "Eşleşmiş yazıcı seç."}
   catch(e:Exception){printMessage=e.message?:"Yazıcılar alınamadı"}
  }
+  var selected by remember { mutableStateOf<Order?>(null) }
+  var tab by remember { mutableIntStateOf(0) }
  fun sendPrint(o:Order){
   val address=printerAddress
   if(address==null){printMessage="Önce Yazıcı sekmesinden yazıcı seç.";tab=2;selected=null;return}
