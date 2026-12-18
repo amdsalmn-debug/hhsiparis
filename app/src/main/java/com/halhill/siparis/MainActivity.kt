@@ -168,7 +168,7 @@ class MainActivity:ComponentActivity() {
     1 -> {Text("Geçmiş",fontSize=24.sp,fontWeight=FontWeight.Bold);orders.filter{it.status=="Teslim Edildi"}.forEach { Text("#"+it.id+" · "+it.name) }}
     2 -> {
      Text("Bluetooth Yazıcı",fontSize=24.sp,fontWeight=FontWeight.Bold)
-     Button(onClick={loadPrinters}){Text("Eşleşmiş Yazıcıları Listele")}
+     Button(onClick={loadPrinters()}){Text("Eşleşmiş Yazıcıları Listele")}
      printerChoices.forEach { (label,address)->
       Card(onClick={printerAddress=address;printMessage="Seçilen yazıcı: "+label},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color.White)){
        Text((if(printerAddress==address)"✓ " else "")+label+" · "+address,modifier=Modifier.padding(14.dp))
