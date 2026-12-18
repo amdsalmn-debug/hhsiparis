@@ -19,84 +19,160 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val green = Color(0xFF164B35)
-private val pale = Color(0xFFF6F8F5)
-private data class Order(val id: String, val customer: String, val products: String, val phone: String = "", val address: String = "", val status: String = "Yeni")
+private val forest = Color(0xFF064525)
+private val leaf = Color(0xFF087C3C)
+private val bg = Color(0xFFF7F8F6)
+private val orange = Color(0xFFE88B0A)
+private val blue = Color(0xFF2168D6)
+private val purple = Color(0xFF6735BA)
+private data class Order(val id:String,val name:String,val phone:String,val address:String,val products:String,val time:String,val status:String="Yeni")
 
-class MainActivity : ComponentActivity() {
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { HalHillApp() } }
+class MainActivity:ComponentActivity() {
+ override fun onCreate(savedInstanceState:Bundle?) {super.onCreate(savedInstanceState);setContent { OrderApp() }}
 }
 
-@Composable fun HalHillApp() {
- var tab by remember { mutableStateOf(0) }
+@Composable private fun OrderApp() {
+ val orders= remember { mutableStateListOf<Order>() }
  var selected by remember { mutableStateOf<Order?>(null) }
- var add by remember { mutableStateOf(false) }
- var customer by remember { mutableStateOf("") }
+ var tab by remember { mutableIntStateOf(0) }
+ var filter by remember { mutableStateOf("Yeni") }
+ var adding by remember { mutableStateOf(false) }
+ var name by remember { mutableStateOf("") }
  var phone by remember { mutableStateOf("") }
  var address by remember { mutableStateOf("") }
  var products by remember { mutableStateOf("") }
- val orders = remember { mutableStateListOf<Order>() }
- MaterialTheme(colorScheme = lightColorScheme(primary = green, background = pale)) {
-  Scaffold(
-   topBar = { Surface(color = green) { Column(Modifier.fillMaxWidth().padding(20.dp)) {
-    Text("Hal&Hill.Co", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-    Text("Sipariş Yönetimi", color = Color.White.copy(alpha = .8f))
-   } } },
-   bottomBar = { NavigationBar { listOf("Siparişler","Geçmiş","Yazıcı","Ayarlar").forEachIndexed { index, name ->
-    NavigationBarItem(selected = tab == index, onClick = { tab = index; selected = null }, icon = {
-     Icon(when(index) { 0 -> Icons.Outlined.ReceiptLong; 1 -> Icons.Outlined.History; 2 -> Icons.Outlined.Print; else -> Icons.Outlined.Settings }, contentDescription = name)
-    }, label = { Text(name) })
-   } } }
-  ) { pad ->
-   Column(Modifier.fillMaxSize().background(pale).padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    if (selected != null) {
-     TextButton(onClick = { selected = null }) { Text("← Siparişlere dön") }
-     Text("Sipariş #${selected!!.id}", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-     Detail("Alıcı", selected!!.customer)
-     Detail("Telefon", selected!!.phone.ifBlank { "Belirtilmedi" })
-     Detail("Adres", selected!!.address.ifBlank { "Belirtilmedi" })
-     Detail("Ürünler", selected!!.products)
-     Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Yazdır (Bluetooth bağlantısı bekleniyor)") }
-    } else when(tab) {
-     0 -> {
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-       Text("Yeni Siparişler", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-       Button(onClick = { add = true }) { Text("+ Sipariş Ekle") }
-      }
-      Text("${orders.size} yeni sipariş", color = green)
-      if(orders.isEmpty()) Text("Henüz sipariş yok. İlk siparişi ekleyebilirsin.", color = Color.Gray)
-      LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) { items(orders) { order ->
-       Card(onClick = { selected = order }, colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-         Text("#${order.id} · ${order.customer}", fontWeight = FontWeight.Bold)
-         Spacer(Modifier.height(6.dp)); Text(order.products)
-         Text(order.status, color = green)
-        }
-       }
-      } }
-     }
-     1 -> { Text("Sipariş Geçmişi", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Tamamlanan siparişler burada listelenecek.") }
-     2 -> { Text("Bluetooth Yazıcı", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("58 mm yazıcı eşleştirme ve baskı entegrasyonu henüz bağlı değil.") }
-     else -> { Text("Ayarlar", fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Hal&Hill.Co · Sipariş Yönetimi") }
+ val current=selected?.let { item -> orders.find { it.id==item.id } ?:item }
+ MaterialTheme(colorScheme=lightColorScheme(primary=forest,background=bg)) {
+ Scaffold(containerColor=bg,topBar={
+  Column(Modifier.fillMaxWidth().background(forest).padding(horizontal=18.dp, vertical=18.dp)) {
+   Row(verticalAlignment=Alignment.CenterVertically) {
+    if(current!=null) IconButton(onClick={selected=null}) {Icon(Icons.Outlined.ArrowBack,"Geri",tint=Color.White)}
+    else Text("◉",color=Color(0xFFB5DB5B),fontSize=32.sp)
+    Spacer(Modifier.width(8.dp))
+    Column(Modifier.weight(1f)) {
+     Text(if(current==null) "Hal&Hill.Co" else "Sipariş Detayı",fontWeight=FontWeight.ExtraBold,color=Color.White,fontSize=23.sp)
+     if(current==null) Text("Sipariş Yönetimi",color=Color.White.copy(alpha=.8f),fontSize=12.sp)
     }
+    Icon(Icons.Outlined.Notifications,"Bildirimler",tint=Color.White)
    }
   }
-  if(add) AlertDialog(onDismissRequest = { add = false }, title = { Text("Yeni Sipariş") }, text = {
-   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    OutlinedTextField(customer, {customer=it}, label={Text("Ad Soyad")})
-    OutlinedTextField(phone, {phone=it}, label={Text("Telefon")})
-    OutlinedTextField(address, {address=it}, label={Text("Adres / Konum bağlantısı")})
-    OutlinedTextField(products, {products=it}, label={Text("Ürünler ve miktarlar")})
+ },bottomBar={
+  if(current==null) NavigationBar(containerColor=forest) {
+   listOf("Siparişler","Geçmiş","Yazıcı","Ayarlar").forEachIndexed { i,label ->
+    NavigationBarItem(selected=tab==i,onClick={tab=i},icon={
+     Icon(when(i){0->Icons.Outlined.Home;1->Icons.Outlined.History;2->Icons.Outlined.Print;else->Icons.Outlined.Settings},label)
+    },label={Text(label)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.White,selectedTextColor=Color.White,unselectedIconColor=Color.White,unselectedTextColor=Color.White,indicatorColor=leaf))
    }
-  }, confirmButton = { TextButton(enabled=customer.isNotBlank() && products.isNotBlank(), onClick={
-   orders.add(Order((orders.size+1).toString().padStart(4,'0'),customer,products,phone,address))
-   customer=""; phone=""; address=""; products=""; add=false
-  }) {Text("Kaydet")} }, dismissButton = {TextButton(onClick={add=false}){Text("Vazgeç")}} )
+  }
+ }) { padding ->
+  Column(Modifier.fillMaxSize().padding(padding).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+   if(current!=null) {
+    Card(colors=CardDefaults.cardColors(containerColor=Color.White),modifier=Modifier.fillMaxWidth()) {
+     Column(Modifier.padding(16.dp)) {
+      Row(verticalAlignment=Alignment.CenterVertically) {
+       Icon(Icons.Outlined.ShoppingCart,null,tint=leaf)
+       Spacer(Modifier.width(8.dp))
+       Text("#"+current.id,fontSize=24.sp,fontWeight=FontWeight.ExtraBold,modifier=Modifier.weight(1f))
+       StatusChip(current.status)
+      }
+      Text("Sipariş bilgileri",color=Color.Gray)
+     }
+    }
+    Section("Müşteri Bilgileri") {
+     Field("Ad Soyad",current.name)
+     Field("Telefon",current.phone.ifBlank{"Belirtilmedi"})
+     Field("Adres",current.address.ifBlank{"Belirtilmedi"})
+     Field("Konum","Harita QR kodu için doğrulanmış konum gerekli")
+    }
+    Section("Sipariş İçeriği") {Text(current.products,fontSize=16.sp,fontWeight=FontWeight.Medium)}
+    Button(onClick={},enabled=false,modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=forest)) {
+     Icon(Icons.Outlined.Print,null);Spacer(Modifier.width(8.dp));Text("Yazdır (Bluetooth henüz bağlı değil)")
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+     listOf(Triple("Hazırlanıyor",orange,"Hazırlanıyor"),Triple("Hazır",blue,"Hazır"),Triple("Teslim Edildi",leaf,"Teslim Edildi")).forEach { (label,color,value)->
+      Button(onClick={val index=orders.indexOfFirst{it.id==current.id};if(index>=0)orders[index]=current.copy(status=value)},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=2.dp),colors=ButtonDefaults.buttonColors(containerColor=color)) {Text(label,fontSize=11.sp,maxLines=1)}
+     }
+    }
+   } else when(tab) {
+    0 -> {
+     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+      Metric("Yeni Sipariş",orders.count{it.status=="Yeni"},leaf,Modifier.weight(1f))
+      Metric("Hazırlanıyor",orders.count{it.status=="Hazırlanıyor"},orange,Modifier.weight(1f))
+      Metric("Hazır",orders.count{it.status=="Hazır"},blue,Modifier.weight(1f))
+      Metric("Toplam",orders.size,purple,Modifier.weight(1f))
+     }
+     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+      listOf("Yeni","Hazırlanıyor","Hazır").forEach { label ->
+       FilterChip(selected=filter==label,onClick={filter=label},label={Text(label+" ("+orders.count{it.status==label}+")",fontSize=11.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=forest,selectedLabelColor=Color.White))
+      }
+     }
+     Button(onClick={adding=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=forest)){Icon(Icons.Outlined.Add,null);Text(" Yeni Sipariş Ekle")}
+     val visible=orders.filter{it.status==filter}
+     if(visible.isEmpty()) Text("Bu durumda henüz sipariş yok.",color=Color.Gray)
+     LazyColumn(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+      items(visible,key={it.id}) { order ->
+       Card(onClick={selected=order},colors=CardDefaults.cardColors(containerColor=Color.White),border=BorderStroke(1.dp,Color(0xFFDDE3DB)),modifier=Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+         Row(verticalAlignment=Alignment.CenterVertically) {
+          Icon(Icons.Outlined.ShoppingCart,null,tint=leaf)
+          Spacer(Modifier.width(9.dp))
+          Column(Modifier.weight(1f)) {
+           Text("#"+order.id+"    "+order.time,fontWeight=FontWeight.Bold)
+           Text(order.name,fontWeight=FontWeight.Bold)
+          }
+          StatusChip(order.status)
+         }
+         Text("☎ "+order.phone.ifBlank{"Telefon belirtilmedi"},fontSize=13.sp)
+         Text("⌖ "+order.address.ifBlank{"Adres belirtilmedi"},fontSize=13.sp,maxLines=2)
+         HorizontalDivider()
+         Text("♧ "+order.products,fontSize=13.sp)
+        }
+       }
+      }
+     }
+    }
+    1 -> {Text("Geçmiş",fontSize=24.sp,fontWeight=FontWeight.Bold);orders.filter{it.status=="Teslim Edildi"}.forEach { Text("#"+it.id+" · "+it.name) }}
+    2 -> {Text("Yazıcı",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("58 mm Bluetooth yazıcı bağlantısı henüz geliştirme aşamasında.")}
+    else -> {Text("Ayarlar",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("Hal&Hill.Co Sipariş Yönetimi")}
+   }
+  }
+ }
+ if(adding) AlertDialog(onDismissRequest={adding=false},title={Text("Yeni Sipariş")},text={
+  Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+   OutlinedTextField(name,{name=it},label={Text("Ad Soyad")})
+   OutlinedTextField(phone,{phone=it},label={Text("Telefon")})
+   OutlinedTextField(address,{address=it},label={Text("Adres")})
+   OutlinedTextField(products,{products=it},label={Text("Ürünler ve miktarlar")})
+  }
+ },confirmButton={TextButton(enabled=name.isNotBlank()&&products.isNotBlank(),onClick={
+  val id=(orders.size+1).toString().padStart(4,'0')
+  val time=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date())
+  orders.add(Order(id,name,phone,address,products,time))
+  name="";phone="";address="";products="";adding=false
+ }){Text("Kaydet")}},dismissButton={TextButton(onClick={adding=false}){Text("Vazgeç")}})
  }
 }
-
-@Composable private fun Detail(label: String, value: String) {
- Card(colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
-  Column(Modifier.padding(16.dp)) { Text(label, color = green, fontWeight = FontWeight.Bold); Text(value) }
+@Composable private fun Metric(label:String,value:Int,color:Color,modifier:Modifier=Modifier) {
+ Card(modifier=modifier.height(84.dp),colors=CardDefaults.cardColors(containerColor=color),shape=RoundedCornerShape(9.dp)) {
+  Column(Modifier.fillMaxSize().padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+   Text(value.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,fontSize=23.sp)
+   Text(label,color=Color.White,fontSize=10.sp,maxLines=1)
+  }
  }
+}
+@Composable private fun StatusChip(value:String) {
+ val color=when(value){"Hazır"->blue;"Hazırlanıyor"->orange;"Teslim Edildi"->leaf;else->Color(0xFFFFD76B)}
+ Surface(color=color,shape=RoundedCornerShape(50)) {Text(value,modifier=Modifier.padding(horizontal=10.dp,vertical=5.dp),fontSize=11.sp,color=if(value=="Yeni")Color.Black else Color.White)}
+}
+@Composable private fun Section(title:String,body:@Composable ColumnScope.()->Unit) {
+ Card(colors=CardDefaults.cardColors(containerColor=Color.White),modifier=Modifier.fillMaxWidth(),border=BorderStroke(1.dp,Color(0xFFE0E4DF))) {
+  Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+   Text(title,fontSize=16.sp,fontWeight=FontWeight.Bold,color=forest)
+   HorizontalDivider()
+   body()
+  }
+ }
+}
+@Composable private fun Field(label:String,value:String) {
+ Row {Text(label+" : ",fontSize=13.sp,fontWeight=FontWeight.Bold,modifier=Modifier.width(88.dp));Text(value,fontSize=13.sp)}
 }
