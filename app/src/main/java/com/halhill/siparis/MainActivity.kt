@@ -1,6 +1,7 @@
 package com.halhill.siparis
 
 import android.os.Bundle
+import android.content.Intent
 import android.Manifest
 import android.os.Build
 import android.content.pm.PackageManager
@@ -37,10 +38,21 @@ private val purple = Color(0xFF6735BA)
 private data class Order(val id:String,val name:String,val phone:String,val address:String,val products:String,val time:String,val status:String="Yeni")
 
 class MainActivity:ComponentActivity() {
- override fun onCreate(savedInstanceState:Bundle?) {super.onCreate(savedInstanceState);setContent { OrderApp() }}
+ private val sharedText=mutableStateOf<String?>(null)
+ override fun onCreate(savedInstanceState:Bundle?) {
+  super.onCreate(savedInstanceState)
+  receiveShare(intent)
+  setContent { OrderApp(sharedText.value) { sharedText.value=null } }
+ }
+ override fun onNewIntent(intent:Intent) {super.onNewIntent(intent);setIntent(intent);receiveShare(intent)}
+ private fun receiveShare(intent:Intent?) {
+  if(intent?.action==Intent.ACTION_SEND && intent.type=="text/plain") {
+   sharedText.value=intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf{it.isNotBlank()}
+  }
+ }
 }
 
-@Composable private fun OrderApp() {
+@Composable private fun OrderApp(incomingShare:String?,onShareHandled:()->Unit) {
  val orders= remember { mutableStateListOf<Order>() }
  val context=LocalContext.current
  val scope=rememberCoroutineScope()
@@ -76,6 +88,22 @@ class MainActivity:ComponentActivity() {
  var phone by remember { mutableStateOf("") }
  var address by remember { mutableStateOf("") }
  var products by remember { mutableStateOf("") }
+ var mapLink by remember { mutableStateOf("") }
+ LaunchedEffect(incomingShare) {
+  if(!incomingShare.isNullOrBlank()) {
+   val lines=incomingShare.lines()
+   val url=Regex("""https://[^\\s]+""").find(incomingShare)?.value?.trimEnd('.',',',')')
+   mapLink=if(url!=null && ReceiptPrinter.isMapUrl(url))url else ""
+   val phoneMatch=Regex("""(?:\\+90|0)?5\\d{9}""").find(incomingShare.replace(" ","").replace("-",""))?.value
+   phone=phoneMatch?:""
+   val nameLine=lines.firstOrNull{it.contains("ad soyad",true)||it.contains("müşteri",true)}
+   name=nameLine?.substringAfter(':',"")?.trim().orEmpty()
+   address=lines.firstOrNull{it.contains("adres",true)}?.substringAfter(':',"")?.trim().orEmpty()
+   products=lines.filter{it.isNotBlank() && it!=nameLine && !it.contains("adres",true) && !it.contains("telefon",true) && !it.contains("konum",true) && !it.startsWith("http")}.joinToString("\\n").ifBlank{incomingShare}
+   adding=true
+   onShareHandled()
+  }
+ }
  val current=selected?.let { item -> orders.find { it.id==item.id } ?:item }
  MaterialTheme(colorScheme=lightColorScheme(primary=forest,background=bg)) {
  Scaffold(containerColor=bg,topBar={
@@ -188,12 +216,13 @@ class MainActivity:ComponentActivity() {
    OutlinedTextField(phone,{phone=it},label={Text("Telefon")})
    OutlinedTextField(address,{address=it},label={Text("Adres")})
    OutlinedTextField(products,{products=it},label={Text("Ürünler ve miktarlar")})
+   OutlinedTextField(mapLink,{mapLink=it},label={Text("Harita bağlantısı (isteğe bağlı)")})
   }
  },confirmButton={TextButton(enabled=name.isNotBlank()&&products.isNotBlank(),onClick={
   val id=(orders.size+1).toString().padStart(4,'0')
   val time=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date())
-  orders.add(Order(id,name,phone,address,products,time))
-  name="";phone="";address="";products="";adding=false
+  orders.add(Order(id,name,phone,if(mapLink.isNotBlank()) mapLink else address,products,time))
+  name="";phone="";address="";products="";mapLink="";adding=false
  }){Text("Kaydet")}},dismissButton={TextButton(onClick={adding=false}){Text("Vazgeç")}})
  }
 }
