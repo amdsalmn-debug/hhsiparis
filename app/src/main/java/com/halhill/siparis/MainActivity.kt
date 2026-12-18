@@ -1,6 +1,15 @@
 package com.halhill.siparis
 
 import android.os.Bundle
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
@@ -33,6 +42,30 @@ class MainActivity:ComponentActivity() {
 
 @Composable private fun OrderApp() {
  val orders= remember { mutableStateListOf<Order>() }
+ val context=LocalContext.current
+ val scope=rememberCoroutineScope()
+ var printerAddress by remember { mutableStateOf<String?>(null) }
+ var printMessage by remember { mutableStateOf("") }
+ var printerChoices by remember { mutableStateOf<List<Pair<String,String>>>(emptyList()) }
+ val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->printMessage=if(granted)"Bluetooth izni verildi; yazıcı listesini yenile." else "Bluetooth izni reddedildi."}
+ fun loadPrinters(){
+  if(Build.VERSION.SDK_INT>=31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){permission.launch(Manifest.permission.BLUETOOTH_CONNECT);return}
+  try{printerChoices=ReceiptPrinter.paired(context).map{(it.name?:"Yazıcı") to it.address};printMessage=if(printerChoices.isEmpty())"Önce Android Bluetooth ayarlarından yazıcıyı eşleştir." else "Eşleşmiş yazıcı seç."}
+  catch(e:Exception){printMessage=e.message?:"Yazıcılar alınamadı"}
+ }
+ fun sendPrint(o:Order){
+  val address=printerAddress
+  if(address==null){printMessage="Önce Yazıcı sekmesinden yazıcı seç.";tab=2;selected=null;return}
+  val map=o.address.trim().takeIf{ReceiptPrinter.isMapUrl(it)}
+  scope.launch {
+   printMessage="Baskı gönderiliyor..."
+   try{withContext(Dispatchers.IO){
+    val device=ReceiptPrinter.paired(context).firstOrNull{it.address==address}?:error("Eşleşmiş yazıcı bulunamadı")
+    ReceiptPrinter.print(context,device,PrintOrder(o.id,o.name,o.phone,o.address,o.products,map))
+   };printMessage="Baskı yazıcıya gönderildi."}
+   catch(e:Exception){printMessage="Baskı hatası: "+(e.message?:"Bilinmeyen hata")}
+  }
+ }
  var selected by remember { mutableStateOf<Order?>(null) }
  var tab by remember { mutableIntStateOf(0) }
  var filter by remember { mutableStateOf("Yeni") }
@@ -67,6 +100,7 @@ class MainActivity:ComponentActivity() {
  }) { padding ->
   Column(Modifier.fillMaxSize().padding(padding).padding(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
    if(current!=null) {
+    if(printMessage.isNotBlank()) Text(printMessage,color=forest)
     Card(colors=CardDefaults.cardColors(containerColor=Color.White),modifier=Modifier.fillMaxWidth()) {
      Column(Modifier.padding(16.dp)) {
       Row(verticalAlignment=Alignment.CenterVertically) {
@@ -85,8 +119,8 @@ class MainActivity:ComponentActivity() {
      Field("Konum","Harita QR kodu için doğrulanmış konum gerekli")
     }
     Section("Sipariş İçeriği") {Text(current.products,fontSize=16.sp,fontWeight=FontWeight.Medium)}
-    Button(onClick={},enabled=false,modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=forest)) {
-     Icon(Icons.Outlined.Print,null);Spacer(Modifier.width(8.dp));Text("Yazdır (Bluetooth henüz bağlı değil)")
+    Button(onClick={sendPrint(current)},modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=forest)) {
+     Icon(Icons.Outlined.Print,null);Spacer(Modifier.width(8.dp));Text("58 mm Fiş Yazdır")
     }
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
      listOf(Triple("Hazırlanıyor",orange,"Hazırlanıyor"),Triple("Hazır",blue,"Hazır"),Triple("Teslim Edildi",leaf,"Teslim Edildi")).forEach { (label,color,value)->
@@ -132,7 +166,16 @@ class MainActivity:ComponentActivity() {
      }
     }
     1 -> {Text("Geçmiş",fontSize=24.sp,fontWeight=FontWeight.Bold);orders.filter{it.status=="Teslim Edildi"}.forEach { Text("#"+it.id+" · "+it.name) }}
-    2 -> {Text("Yazıcı",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("58 mm Bluetooth yazıcı bağlantısı henüz geliştirme aşamasında.")}
+    2 -> {
+     Text("Bluetooth Yazıcı",fontSize=24.sp,fontWeight=FontWeight.Bold)
+     Button(onClick={loadPrinters}){Text("Eşleşmiş Yazıcıları Listele")}
+     printerChoices.forEach { (label,address)->
+      Card(onClick={printerAddress=address;printMessage="Seçilen yazıcı: "+label},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color.White)){
+       Text((if(printerAddress==address)"✓ " else "")+label+" · "+address,modifier=Modifier.padding(14.dp))
+      }
+     }
+     Text(printMessage)
+    }
     else -> {Text("Ayarlar",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("Hal&Hill.Co Sipariş Yönetimi")}
    }
   }
